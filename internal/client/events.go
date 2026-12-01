@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"fmt"
+	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -153,6 +155,8 @@ func (c *Client) normalizeIncomingMessage(
 	}
 }
 
+var eventsOn = os.Getenv("WHATSAPP_MCP_EVENTS") == "1"
+
 // handleMessage persists an incoming message and its chat metadata.
 func (c *Client) handleMessage(msg *events.Message) {
 	ctx := context.Background()
@@ -202,6 +206,12 @@ func (c *Client) handleMessage(msg *events.Message) {
 	if err := c.storeNormalized(ctx, nm, pollOptions); err != nil {
 		c.log.Warnf("Failed to store message: %v", err)
 		return
+	}
+
+	// WHATSAPP_MCP_EVENTS=1: one content-free line on stdout per message received, so the app
+	// embedding the daemon can react at once instead of polling. Nothing about the message leaks.
+	if !msg.Info.IsFromMe && eventsOn {
+		fmt.Fprintln(os.Stdout, "event:message")
 	}
 
 	direction := "<-"
